@@ -1,0 +1,77 @@
+# ==============================================================================
+# Competitive Analysis Workflow — Environment & Configuration Blueprint
+# ==============================================================================
+# Copy this template to .env or fill these parameters before launching.
+# Secrets are kept strictly out of git and workflow definitions.
+# ==============================================================================
+
+app_configuration:
+  project_name: "AI Competitive Analysis Engine"
+  environment: "development" # development | staging | production
+  port: 8000
+  host: "127.0.0.1"
+  database_url: "sqlite:///./competitive_analysis.db"
+
+cryptography:
+  # Master Fernet key (32 url-safe base64 bytes) used to encrypt customer mailbox
+  # passwords or OAuth tokens at rest in the database.
+  # Generate fresh via: python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+  encryption_key: "U2x2aFlhWWp1M1BvT25Jc3ZNRkJ0dGl4TGxHQTVDdzY="
+
+n8n_integration:
+  # Webhook URL of your reusable n8n workflow
+  # If using Docker Compose network: http://n8n:5678/webhook/competitive-analysis
+  # If running locally on host: http://localhost:5678/webhook/competitive-analysis
+  n8n_webhook_url: "http://localhost:5678/webhook/competitive-analysis"
+
+  # Internal shared secret header (X-Callback-Secret) verified by FastAPI
+  # when n8n posts analysis reports back to /api/v1/internal/callbacks/workflow
+  internal_callback_secret: "internal_shared_secret_n8n_fastapi_2026"
+
+google_oauth_credentials:
+  # Obtained from Google Cloud Console -> APIs & Services -> Credentials -> OAuth 2.0 Client IDs
+  # Scopes required: https://www.googleapis.com/auth/gmail.send, https://www.googleapis.com/auth/userinfo.email
+  google_client_id: "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com"
+  google_client_secret: "YOUR_GOOGLE_CLIENT_SECRET"
+  google_redirect_uri: "http://localhost:8000/api/v1/connections/oauth/google/callback"
+
+llm_provider:
+  # LLM API key used by the n8n Multi-Agent node (Claude / Gemini / OpenAI)
+  provider_name: "gemini" # gemini | anthropic | openai
+  api_key: "YOUR_GEMINI_OR_ANTHROPIC_API_KEY"
+  model_name: "gemini-1.5-pro" # or claude-3-5-sonnet-20241022
+
+# ==============================================================================
+# Sample Analysis Parameters for Demonstration (Ramco Systems vs SAP vs Workday)
+# ==============================================================================
+
+sample_demonstration:
+  customer_alpha:
+    api_key: "key_cust_alpha"
+    customer_id: "cust_alpha_001"
+    connected_sender_email: "customerA@gmail.com"
+    app_password_or_token: "YOUR_GMAIL_APP_PASSWORD_OR_TOKEN_A"
+    recipient_email: "managerA@clientcompany.com" # Separate destination recipient
+    request_payload:
+      target_company: "Ramco Systems"
+      target_url: "https://www.ramco.com"
+      competitor_1_name: "SAP SuccessFactors"
+      competitor_1_url: "https://www.sap.com/products/hcm.html"
+      competitor_2_name: "Workday"
+      competitor_2_url: "https://www.workday.com"
+      priorities: "Global payroll, multi-country statutory compliance, enterprise ERP integration"
+
+  customer_beta:
+    api_key: "key_cust_beta"
+    customer_id: "cust_beta_002"
+    connected_sender_email: "customerB@gmail.com"
+    app_password_or_token: "YOUR_GMAIL_APP_PASSWORD_OR_TOKEN_B"
+    recipient_email: "managerB@clientcompany.com" # Separate destination recipient
+    request_payload:
+      target_company: "Ramco Systems"
+      target_url: "https://www.ramco.com"
+      competitor_1_name: "SAP SuccessFactors"
+      competitor_1_url: "https://www.sap.com/products/hcm.html"
+      competitor_2_name: "Workday"
+      competitor_2_url: "https://www.workday.com"
+      priorities: "Total cost of ownership (TCO), speed of deployment"

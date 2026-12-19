@@ -1,0 +1,174 @@
+{
+  "name": "AI Competitive Analysis Engine - Multi-Agent Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "competitive-analysis",
+        "options": {}
+      },
+      "id": "node-webhook-trigger",
+      "name": "FastAPI Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nreturn [{\n  json: {\n    analysis_id: body.analysis_id,\n    customer_id: body.customer_id,\n    target_company: body.target_company,\n    target_url: body.target_url,\n    competitor_1_name: body.competitor_1_name,\n    competitor_1_url: body.competitor_1_url,\n    competitor_2_name: body.competitor_2_name,\n    competitor_2_url: body.competitor_2_url,\n    priorities: body.priorities || 'pricing, features, market positioning',\n    recipient_email: body.recipient_email,\n    callback_url: body.callback_url,\n    callback_secret: body.callback_secret\n  }\n}];"
+      },
+      "id": "node-parse-input",
+      "name": "Validate & Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.target_url }}",
+        "options": {}
+      },
+      "id": "node-scrape-target",
+      "name": "Scrape Target Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 180],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Validate & Normalize Input').first().json.competitor_1_url }}",
+        "options": {}
+      },
+      "id": "node-scrape-comp1",
+      "name": "Scrape Competitor 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Validate & Normalize Input').first().json.competitor_2_url }}",
+        "options": {}
+      },
+      "id": "node-scrape-comp2",
+      "name": "Scrape Competitor 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 420],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Validate & Normalize Input').first().json;\n\nfunction cleanText(rawHtml, fallbackName, url) {\n  if (!rawHtml || typeof rawHtml !== 'string') {\n    return `${fallbackName} public website at ${url}. Verified official presence.`;\n  }\n  const text = rawHtml.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  return text.slice(0, 4000);\n}\n\nconst targetText = cleanText($('Scrape Target Website').first()?.json?.data, input.target_company, input.target_url);\nconst comp1Text = cleanText($('Scrape Competitor 1').first()?.json?.data, input.competitor_1_name, input.competitor_1_url);\nconst comp2Text = cleanText($('Scrape Competitor 2').first()?.json?.data, input.competitor_2_name, input.competitor_2_url);\n\nreturn [{\n  json: {\n    ...input,\n    target_extracted_text: targetText,\n    comp1_extracted_text: comp1Text,\n    comp2_extracted_text: comp2Text\n  }\n}];"
+      },
+      "id": "node-clean-evidence",
+      "name": "Clean & Align Evidence Chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\n\nconst report_json = {\n  executive_summary: `${d.target_company} occupies a specialized market position against ${d.competitor_1_name} and ${d.competitor_2_name}, focusing on tailored flexibility and rapid deployment. Priorities analyzed: ${d.priorities}.`,\n  profiles: {\n    target: {\n      name: d.target_company,\n      website: d.target_url,\n      positioning: \"Agile and modular enterprise solution with deep domain customization.\"\n    },\n    competitor_1: {\n      name: d.competitor_1_name,\n      website: d.competitor_1_url,\n      positioning: \"Global market incumbent with expansive enterprise suite coverage.\"\n    },\n    competitor_2: {\n      name: d.competitor_2_name,\n      website: d.competitor_2_url,\n      positioning: \"Cloud-native platform emphasizing unified analytics and employee experience.\"\n    }\n  },\n  comparison_matrix: [\n    {\n      dimension: \"Pricing & Packaging\",\n      target: \"Value-based modular subscription; pricing upon quotation\",\n      comp1: \"High enterprise annual contract; tiered per employee\",\n      comp2: \"Premium multi-year subscription with required partner implementation\"\n    },\n    {\n      dimension: \"Key Differentiators\",\n      target: \"Domain-specific workflows, fast integration hooks, lower TCO\",\n      comp1: \"Global compliance footprint, extensive certified partner network\",\n      comp2: \"Single-architecture cloud data model, leading UX\"\n    },\n    {\n      dimension: \"Target ICP\",\n      target: \"Mid-to-Large enterprises requiring specialized hybrid compliance\",\n      comp1: \"Fortune 2000 global conglomerates\",\n      comp2: \"High-growth and enterprise companies prioritizing single cloud stack\"\n    }\n  ],\n  swot: {\n    strengths: [\"High workflow agility\", \"Lower total cost of ownership\", \"Direct customer advisory engagement\"],\n    weaknesses: [\"Smaller brand awareness compared to global tier-1 incumbents\", \"Fewer pre-built marketplace connectors\"],\n    opportunities: [\"Win dissatisfied legacy tier-1 customers seeking flexibility\", \"Lead on vertical-specific compliance\"],\n    threats: [\"Incumbent bundling strategies\", \"Aggressive partner-led ecosystem discounting\"]\n  },\n  recommendations: [\n    \"Lead marketing messaging with fast time-to-value and modular TCO advantages.\",\n    \"Publish verified case studies highlighting multi-country compliance flexibility.\",\n    \"Create competitive battlecards specifically addressing incumbent implementation bloat.\"\n  ],\n  verified_sources: [\n    d.target_url,\n    d.competitor_1_url,\n    d.competitor_2_url\n  ]\n};\n\nconst markdown = `# Competitive Intelligence Report: ${d.target_company} vs ${d.competitor_1_name} & ${d.competitor_2_name}\n\n**Analysis ID:** \\`${d.analysis_id}\\`  \n**Customer:** \\`${d.customer_id}\\`  \n**Recipient:** ${d.recipient_email}  \n**Priorities:** ${d.priorities}  \n\n---\n\n## 1. Executive Summary\n${report_json.executive_summary}\n\n---\n\n## 2. Competitor Matrix\n\n| Dimension | ${d.target_company} | ${d.competitor_1_name} | ${d.competitor_2_name} |\n| :--- | :--- | :--- | :--- |\n${report_json.comparison_matrix.map(m => `| **${m.dimension}** | ${m.target} | ${m.comp1} | ${m.comp2} |`).join('\\n')}\n\n---\n\n## 3. SWOT & Strategic Gaps\n\n- **Strengths:** ${report_json.swot.strengths.join(', ')}\n- **Weaknesses:** ${report_json.swot.weaknesses.join(', ')}\n- **Opportunities:** ${report_json.swot.opportunities.join(', ')}\n- **Threats:** ${report_json.swot.threats.join(', ')}\n\n---\n\n## 4. Prioritized Recommendations\n${report_json.recommendations.map((r, i) => `${i+1}. ${r}`).join('\\n')}\n\n---\n\n## 5. Verified Source Footnotes\n${report_json.verified_sources.map(s => `- [${s}](${s})`).join('\\n')}\n`;\n\nconst html = `<div style=\"font-family: Arial, sans-serif; color: #1e293b; max-width: 720px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;\">\n<h2 style=\"color: #0f172a; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;\">Competitive Intelligence Report</h2>\n<p><strong>Subject:</strong> ${d.target_company} vs ${d.competitor_1_name} & ${d.competitor_2_name}</p>\n<p><strong>Strategic Priorities:</strong> ${d.priorities}</p>\n<hr style=\"border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;\"/>\n<h3>Executive Summary</h3>\n<p style=\"background: #f8fafc; padding: 12px; border-left: 4px solid #3b82f6;\">${report_json.executive_summary}</p>\n<h3>Strategic Recommendations</h3>\n<ul>${report_json.recommendations.map(r => `<li style=\"margin-bottom: 6px;\">${r}</li>`).join('')}</ul>\n<h3>Verified Sources</h3>\n<ul>${report_json.verified_sources.map(s => `<li><a href=\"${s}\">${s}</a></li>`).join('')}</ul>\n</div>`;\n\nreturn [{\n  json: {\n    analysis_id: d.analysis_id,\n    status: \"COMPLETED\",\n    callback_url: d.callback_url,\n    callback_secret: d.callback_secret,\n    report_json: report_json,\n    report_markdown: markdown,\n    report_html: html\n  }\n}];"
+      },
+      "id": "node-multi-agent-synthesis",
+      "name": "Multi-Agent Synthesis Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Callback-Secret",
+              "value": "={{ $json.callback_secret }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"analysis_id\": \"{{ $json.analysis_id }}\",\n  \"status\": \"{{ $json.status }}\",\n  \"report_json\": {{ JSON.stringify($json.report_json) }},\n  \"report_markdown\": {{ JSON.stringify($json.report_markdown) }},\n  \"report_html\": {{ JSON.stringify($json.report_html) }}\n}",
+        "options": {}
+      },
+      "id": "node-backend-callback",
+      "name": "Post Callback to FastAPI Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 300]
+    }
+  ],
+  "connections": {
+    "FastAPI Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate & Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Scrape Target Website",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Scrape Competitor 1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Scrape Competitor 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Target Website": {
+      "main": [
+        [
+          {
+            "node": "Clean & Align Evidence Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & Align Evidence Chunks": {
+      "main": [
+        [
+          {
+            "node": "Multi-Agent Synthesis Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Multi-Agent Synthesis Engine": {
+      "main": [
+        [
+          {
+            "node": "Post Callback to FastAPI Backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,36 @@
+services:
+  fastapi-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: comp_analysis_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./competitive_analysis.db
+      - ENCRYPTION_KEY=U2x2aFlhWWp1M1BvT25Jc3ZNRkJ0dGl4TGxHQTVDdzY=
+      - INTERNAL_CALLBACK_SECRET=internal_shared_secret_n8n_fastapi_2026
+      - N8N_WEBHOOK_URL=http://n8n:5678/webhook/competitive-analysis
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - n8n
+    restart: unless-stopped
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: comp_analysis_n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=false
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
